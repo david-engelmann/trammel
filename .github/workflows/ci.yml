@@ -42,7 +42,7 @@ jobs:
         uses: ocaml/setup-ocaml@v3
         with:
           ocaml-compiler: 5.2.x
-          dune-cache: true
+          cache: true
 
       - name: Install OCaml dependencies
         run: opam install -y --deps-only --with-test ./ocaml
@@ -54,7 +54,7 @@ jobs:
 
       - name: Set up Python venv & build native extension
         run: |
-          uv venv --python 3.12 .venv
+          uv venv --allow-existing --python 3.12 .venv
           uv pip install --python .venv/bin/python numpy pytest pyarrow maturin ruff
           VIRTUAL_ENV="${PWD}/.venv" .venv/bin/maturin develop --uv --release
 
