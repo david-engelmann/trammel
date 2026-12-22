@@ -1,0 +1,49 @@
+# Agent & IDE configuration exclusions (strictly banned from git history)
+.agents/
+.claude/
+.grok/
+.opencode/
+.pi/
+.cursor/
+.antigravity/
+.aider*
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+GROK.md
+
+# Rust / Cargo
+/target/
+**/*.rs.bk
+
+# Python / uv / Maturin
+.venv/
+__pycache__/
+*.py[cod]
+*.so
+*.egg-info/
+/dist/
+/build/
+.pytest_cache/
+.ruff_cache/
+.hypothesis/
+
+# Lean 4
+/lean/.lake/
+/.lake/
+
+# OCaml / Dune
+/_build/
+*.install
+
+# Node / Web / React Native
+node_modules/
+/web/dist/
+/packages/*/dist/
+.turbo/
+
+# OS & Secrets
+.DS_Store
+.env
+.env.*
+*.pem
