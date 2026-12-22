@@ -1,0 +1,24 @@
+# Staged Databricks GPU validation workload for trammel (DO NOT RUN automatically).
+# Status: pending Databricks validation — no cloud compute invoked during Wave 1/2.
+name: trammel-gpu-validation
+version: "0.1.0"
+status: pending_databricks_validation
+hardware_target:
+  gpu: H100_80GB_or_A10G
+  runtime: cuda_12_x_triton_3_x
+env:
+  TRAMMEL_DEVICE: cuda
+  TRAMMEL_BACKEND: triton
+benchmarks:
+  - id: bitmask_kernel_inplace_152k
+    vocab_size: 152064
+    batch_sizes: [1, 8, 32, 64, 128]
+    dtypes: [float16, bfloat16, float32]
+    notes: "Compare _trammel_apply_bitmask_kernel vs PyTorch CPU fallback and XGrammar 0.2.9 apply_token_bitmask_inplace."
+  - id: vllm_v1_pass_at_1_distortion
+    engines: [vllm_v1, sglang]
+    metrics:
+      - pass_at_1
+      - mean_pruned_prob_mass
+      - max_pruned_prob_mass
+      - decode_steps_saved_via_jump_forward

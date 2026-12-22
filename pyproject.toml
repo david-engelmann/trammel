@@ -1,0 +1,50 @@
+[build-system]
+requires = ["maturin>=1.7,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "trammel-vm"
+version = "0.1.0"
+description = "Compiled binding-aware context-sensitive attribute-grammar and live-symbol-table logit VM for vLLM V1 and SGLang"
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.11"
+authors = [{ name = "David Engelmann" }]
+keywords = ["llm", "constrained-decoding", "structured-outputs", "vllm", "sglang", "suffix-automaton", "bpe"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "License :: OSI Approved :: Apache Software License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Programming Language :: Rust",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = ["numpy>=1.26"]
+
+[project.optional-dependencies]
+torch = ["torch>=2.4"]
+arrow = ["pyarrow>=17.0"]
+dev = ["pytest>=8.0", "numpy>=1.26", "pyarrow>=17.0", "ruff>=0.6"]
+
+[project.urls]
+Homepage = "https://david-engelmann.github.io/trammel/"
+Repository = "https://github.com/david-engelmann/trammel"
+Issues = "https://github.com/david-engelmann/trammel/issues"
+
+[tool.maturin]
+manifest-path = "crates/trammel-py/Cargo.toml"
+python-source = "python"
+module-name = "trammel._native"
+features = ["extension-module"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["python"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
