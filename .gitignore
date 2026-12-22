@@ -33,12 +33,13 @@ __pycache__/
 /.lake/
 
 # OCaml / Dune
-/_build/
+_build/
 *.install
 
 # Node / Web / React Native
 node_modules/
 /web/dist/
+/web/src/wasm/
 /packages/*/dist/
 .turbo/
 

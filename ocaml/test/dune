@@ -1,0 +1,3 @@
+(test
+ (name test_trammel)
+ (libraries trammel_compiler alcotest qcheck-core))

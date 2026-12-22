@@ -1,5 +1,10 @@
 [advisories]
-ignore = []
+# Upstream unmaintained notices pulled transitively by arrow-array 60.2.0 and pyo3 0.30.1
+# with no safe upgrade currently published.
+ignore = [
+  { id = "RUSTSEC-2026-0543", reason = "chrono transitive dependency of arrow-array 60.2.0 and pyo3 0.30.1" },
+  { id = "RUSTSEC-2026-0555", reason = "chrono-tz transitive dependency of arrow-array 60.2.0 and pyo3 0.30.1" },
+]
 
 [licenses]
 allow = [

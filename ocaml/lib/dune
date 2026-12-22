@@ -1,0 +1,4 @@
+(library
+ (name trammel_compiler)
+ (public_name trammel)
+ (modules crc32c ir codec attr_grammar sql_schema scope_compiler patch_compiler))
