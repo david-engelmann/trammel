@@ -1,0 +1,17 @@
+[package]
+name = "trammel-env"
+description = "Zero-allocation undo-trail environments for suffix-automaton patches, SQL scopes, typed tools, and receiver scopes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+trammel-ir = { version = "0.1.0", path = "../trammel-ir" }
+trammel-bpe = { version = "0.1.0", path = "../trammel-bpe" }
+
+[lints]
+workspace = true

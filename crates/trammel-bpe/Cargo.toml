@@ -1,0 +1,13 @@
+[package]
+name = "trammel-bpe"
+description = "Byte-level BPE vocabulary radix trie with hierarchical u64 bitsets for sub-40us masking"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,32 @@
+[package]
+name = "trammel-vm"
+description = "Safe Rust attribute-automaton logit VM with undo-trail fork/rollback, jump-forward, and step_trace.v1 Arrow export"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+
+[features]
+default = []
+arrow = ["dep:arrow-array", "dep:arrow-schema", "dep:arrow-ipc"]
+
+[dependencies]
+trammel-ir = { version = "0.1.0", path = "../trammel-ir" }
+trammel-bpe = { version = "0.1.0", path = "../trammel-bpe" }
+trammel-env = { version = "0.1.0", path = "../trammel-env" }
+arrow-array = { version = "60.2", optional = true }
+arrow-schema = { version = "60.2", optional = true }
+arrow-ipc = { version = "60.2", optional = true }
+
+[dev-dependencies]
+criterion = { version = "0.8.2", default-features = false }
+
+[[bench]]
+name = "bitmask_bench"
+harness = false
+
+[lints]
+workspace = true
