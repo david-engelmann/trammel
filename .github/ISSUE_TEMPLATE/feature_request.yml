@@ -1,0 +1,19 @@
+name: Feature request
+description: Propose a new attribute-grammar effect, environment, or runtime integration
+title: "[feat]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Motivation & problem statement
+      description: What binding constraint, language construct, or serving integration gap does this address?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed design
+      description: Outline TrammelIR v1, VM, undo-trail, and verification test impact.
+    validations:
+      required: true

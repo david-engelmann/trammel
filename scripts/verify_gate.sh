@@ -4,6 +4,10 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "${REPO_ROOT}"
 
+if [ -d "${HOME}/.cargo/bin" ]; then
+  export PATH="${HOME}/.cargo/bin:${PATH}"
+fi
+
 echo "==> [1/6] Checking repository hygiene (forbidden agent files & ASCII invariants)..."
 TRACKED="$(git ls-files)"
 if printf '%s\n' "${TRACKED}" | grep -Eq '^(\.agents/|\.claude/|\.grok/|\.opencode/|\.pi/|AGENTS\.md$|CLAUDE\.md$|GEMINI\.md$|GROK\.md$)'; then
@@ -37,8 +41,16 @@ if [ -f "ocaml/dune-project" ]; then
   echo "==> [4/6] Running OCaml dune build & test suite..."
   (
     cd ocaml
-    dune build
-    dune runtest
+    if command -v dune >/dev/null 2>&1; then
+      dune build
+      dune runtest
+    elif command -v opam >/dev/null 2>&1; then
+      opam exec -- dune build
+      opam exec -- dune runtest
+    else
+      echo "FAIL: neither dune nor opam found." >&2
+      exit 2
+    fi
   )
 fi
 
@@ -57,7 +69,13 @@ if [ -f "pnpm-workspace.yaml" ] || [ -f "web/package.json" ]; then
     pnpm -r test --if-present
     pnpm -r build
   elif [ -f "web/package.json" ]; then
-    pnpm --dir web test --if-present
+    if [ ! -f "web/src/wasm/trammel_wasm.js" ] && command -v wasm-pack >/dev/null 2>&1; then
+      wasm-pack build crates/trammel-wasm --target web --out-dir ../../web/src/wasm --no-pack
+    fi
+    if [ ! -d "web/node_modules" ]; then
+      pnpm --dir web install --frozen-lockfile
+    fi
+    pnpm --dir web --if-present test
     pnpm --dir web build
   fi
 fi

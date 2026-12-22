@@ -1,0 +1,26 @@
+name: Bug report
+description: Report a soundness mismatch, latency regression, build error, or crash in trammel
+title: "[bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Description
+      description: Concise summary of the bug and which invariant (INV-01..INV-05) or subsystem is affected.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction steps
+      description: Commands, minimal input fixture, or token split sequence that reproduces the issue.
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      description: OS, CPU/GPU, Rust/OCaml/Python/Node versions.
+    validations:
+      required: false

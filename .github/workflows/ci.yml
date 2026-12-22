@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify Gate (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+          targets: wasm32-unknown-unknown
+
+      - name: Cache Cargo registry & target
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: trammel-${{ matrix.os }}
+
+      - name: Install cargo-deny and wasm-pack
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny,wasm-pack
+
+      - name: Set up OCaml & opam
+        uses: ocaml/setup-ocaml@v3
+        with:
+          ocaml-compiler: 5.2.x
+          dune-cache: true
+
+      - name: Install OCaml dependencies
+        run: opam install -y --deps-only --with-test ./ocaml
+
+      - name: Set up uv & Python 3.12
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Python venv & build native extension
+        run: |
+          uv venv --python 3.12 .venv
+          uv pip install --python .venv/bin/python numpy pytest pyarrow maturin ruff
+          VIRTUAL_ENV="${PWD}/.venv" .venv/bin/maturin develop --uv --release
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Install web dependencies & build WASM module
+        run: |
+          pnpm --dir web install --frozen-lockfile
+          wasm-pack build crates/trammel-wasm --target web --out-dir ../../web/src/wasm --no-pack
+
+      - name: Run verify_gate.sh
+        run: ./scripts/verify_gate.sh

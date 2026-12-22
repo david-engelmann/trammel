@@ -1,0 +1,173 @@
+# trammel
+
+[![CI](https://github.com/david-engelmann/trammel/actions/workflows/ci.yml/badge.svg)](https://github.com/david-engelmann/trammel/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![Version](https://img.shields.io/badge/version-0.1.0-informational.svg)](CHANGELOG.md)
+[![Live Debugger](https://img.shields.io/badge/debugger-WASM%20demo-10b981.svg)](https://david-engelmann.github.io/trammel/)
+
+**Compiled binding-aware context-sensitive attribute-grammar and live-symbol-table logit VM for LLM structured decoding.**
+
+`trammel` compiles dynamic file-span, SQL alias/column, receiver-type, and dependent MCP/SDK tool-catalog constraints from OCaml 5.2+ into CRC32C-verified `TrammelIR v1` bytecode executed by a `#![forbid(unsafe_code)]` Rust VM in **~8 microseconds** on a 152,064-token vocabulary — with `O(1)` undo-trail `rollback(k)` / `fork()`, exact `vLLM` V1 / `XGrammar 0.2.9` / `SGLang` parity, and live WebAssembly debugging.
+
+![trammel React 19 WASM Step Debugger showing Suffix-Automaton unique endpos jump-forward and quotient probability distortion](docs/debugger-screenshot.png)
+
+## The Problem & New Ground
+
+Context-free grammar engines (`XGrammar`, `llguidance`) enforce syntax efficiently, while academic type-constrained decoders frequently run over Python or LSP RPC at tens of milliseconds per token and do not track byte-level BPE dead-ends or mid-token probability distortion.
+
+`trammel` bridges that gap in three ways:
+1. **Unique-`endpos` Suffix-Automaton Jump-Forward (`INV-03`):** Workspace file buffers are indexed in linear time by a Blumer et al. (1985) Suffix Automaton (`SuffixAutomatonFileEnv`). `SEARCH` hunks stay byte-valid on pass 1 and emit deterministic multi-token `find_jump_forward_string()` continuations the instant active `endpos` cardinality reaches `1`.
+2. **Dynamic Binding Environments on a Zero-Allocation Undo Trail (`INV-04`):** `RelationalSchemaEnv` (`FROM`/`JOIN`/`AS`/`WITH` dynamic aliases & typed columns), `TypedToolCatalogEnv` (1,024+ dependent MCP/SDK tools gated by capability handles), and `SymbolScopeEnv` (lexical shadowing & receiver-type member access) all record reversible mutations on a persistent version-tree `TrailArena`.
+3. **Quotient Probability Distortion Audit (`trammel.step_trace.v1`):** Every decode step records `pruned_prob_mass = 1 - Z_valid` (computed in `f64` max-shift log-sum-exp), quantifying exact divergence `KL(P_valid || P) = -log(Z_valid)` between base LM logits and active binding rules in a cross-repo Apache Arrow schema consumable by `panegrid`.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Compiler["OCaml 5.2+ Frontend (ocaml/)"]
+        AG["Bidirectional Attribute Grammar"]
+        DDL["SQL DDL & Arrow JSON Catalog"]
+        SC["Module / Receiver & 1k+ Tool Scope"]
+        PC["PatchEnv Spec"]
+        TC["trammelc"]
+        AG --> TC
+        DDL --> TC
+        SC --> TC
+        PC --> TC
+    end
+
+    IR["TrammelIR v1\n(Big-Endian + CRC32C)"]
+    TC --> IR
+
+    subgraph Core["Safe Rust VM (#![forbid(unsafe_code)])"]
+        TIR["trammel-ir"]
+        BPE["trammel-bpe\nRadix Trie + Hierarchical Bitsets"]
+        ENV["trammel-env\nTrailArena + SAM + SQL + Tools + Symbols"]
+        VM["trammel-vm\nfill_next_token_bitmask + step_trace.v1"]
+        IR --> TIR --> VM
+        BPE --> VM
+        ENV --> VM
+    end
+
+    subgraph Targets["Runtime & Tooling Targets"]
+        PY["trammel-py (PyO3 0.30.1 + pyo3-arrow 0.21.0)\nvLLM V1 | SGLang | XGrammar 0.2.9"]
+        GPU["Triton / CUDA Kernel\n(+ PyTorch / NumPy CPU fallback)"]
+        WASM["trammel-wasm + web/\nReact 19 WASM Debugger"]
+        ARROW["Apache Arrow IPC / PyCapsule\ntrammel.step_trace.v1"]
+    end
+
+    VM --> PY --> GPU
+    VM --> WASM
+    VM --> ARROW
+```
+
+## Quickstart (Fresh Clone)
+
+```bash
+git clone https://github.com/david-engelmann/trammel.git
+cd trammel
+
+# 1. Verify Rust core crates, OCaml compiler, Python package, and Web debugger
+./scripts/verify_gate.sh
+
+# 2. Build the native Python extension (requires uv + maturin)
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python numpy pytest pyarrow maturin ruff
+VIRTUAL_ENV="$PWD/.venv" .venv/bin/maturin develop --uv --release
+
+# 3. Run Python tests & local jump-forward / distortion study
+.venv/bin/pytest
+.venv/bin/python -m trammel.benchmarks.run_local
+
+# 4. Run Criterion 152,064-token single-core latency benchmark
+cargo bench -p trammel-vm --bench bitmask_bench
+```
+
+See [docs/REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md) for OCaml `opam`, `wasm-pack`, and `pnpm` setup instructions.
+
+### Python API Example
+
+```python
+from trammel import GrammarCompiler, GrammarMatcher, TokenizerInfo
+
+vocab = [b""] + [bytes([b]) for b in range(256)]
+compiler = GrammarCompiler(TokenizerInfo(vocab))
+
+file_body = (
+    "fn alpha() -> i32 {\n    let x = 1;\n    x\n}\n\n"
+    "fn beta_unique(n: i32) -> i32 {\n    let x = 1;\n    n + x\n}\n"
+)
+grammar = compiler.compile_patch([("src/lib.rs", file_body)], file_idx=0, mode="whole_line")
+matcher = GrammarMatcher(grammar)
+
+# Jump deterministically over "<<<<<<< SEARCH\n"
+matcher.accept_string(matcher.find_jump_forward_string())
+# Once unique endpos is reached, emit the rest of the line in one step
+matcher.accept_string("fn beta_")
+assert matcher.endpos_count == 1
+print(matcher.find_jump_forward_string())  # "unique(n: i32) -> i32 {\n"
+```
+
+## Feature & Validation Status
+
+| Component | Status | Notes |
+| :--- | :--- | :--- |
+| OCaml 5.2+ `trammelc` compiler & `TrammelIR v1` CRC32C codec | **Implemented & verified** | 5/5 `alcotest` + `qcheck-core` tests; golden fixture `fixtures/golden.trml.bin` decoded & run by Rust & Python |
+| `#![forbid(unsafe_code)]` Rust core (`trammel-ir`, `trammel-bpe`, `trammel-env`, `trammel-vm`) | **Implemented & verified** | `INV-01`..`INV-05` mapped in [docs/INVARIANTS.md](docs/INVARIANTS.md); zero `clippy -D warnings` |
+| BPE radix-trie soundness (`INV-02`) | **Implemented & verified** | 5,000+ random multi-terminal splits (2,500 `PatchVm` + 2,500 `SqlVm` + `ToolVm`) vs. brute-force oracle |
+| Suffix-Automaton unique-`endpos` jump-forward (`INV-03`) | **Implemented & verified** | Blumer et al. (1985) bounds asserted; `WholeLineSearch` & `ExactAnchoredToEnd` modes |
+| `O(1)` undo-trail `rollback(k)` / `fork()` (`INV-04`) | **Implemented & verified** | `TrailArena` tested across Patch, SQL (`AS`/`JOIN`/CTE), Tool Catalog (1,024 tools), and Symbol Scope |
+| `PyO3 0.30.1` + `pyo3-arrow 0.21.0` native bindings | **Implemented & verified** | Exports `trammel.step_trace.v1` via Arrow IPC & PyCapsule |
+| `vLLM` V1 `LogitsProcessor` (`removed -> added -> moved`) | **Implemented (unit-tested)** | Tested offline with `UNIDIRECTIONAL` / `SWAP` updates; live GPU serving pending Databricks validation |
+| `XGrammar 0.2.9` & `SGLang` `BaseGrammarObject` parity | **Implemented (unit-tested)** | Packed `int32` bitmask layout verified on non-multiples of 32 |
+| Triton `@triton.jit` & CUDA C++ in-place bitmask kernel | **Pending GPU validation** | Code present in `python/trammel/triton_kernel.py`; local host has no NVIDIA GPU — CPU PyTorch/NumPy fallback tested |
+| Live `vLLM` V1 / `SGLang` H100/A10G pass-at-1 distortion study | **Pending Databricks validation** | Workload spec staged at `python/trammel/benchmarks/workload.yaml`; no cloud compute invoked |
+| React 19 + WASM step debugger (`web/`) | **Implemented & deployed** | Live static demo runs `trammel-vm` compiled to `wasm32-unknown-unknown` |
+
+## Benchmarks (Measured Locally Only)
+
+**Hardware & environment:** Apple M3 Max (16 cores, macOS 14.6), Rust `1.100.0`, single-threaded release/bench profile, synthetic 152,064-token BPE vocabulary (`DEFAULT_LARGE_VOCAB_SIZE = 152_064`). Runs executed while sibling repositories were building on the same machine.
+
+### Single-Core `fill_next_token_bitmask` Latency (Criterion 0.8.2, Uncached)
+
+| Workload (152,064-token vocab) | Lower 95% CI | Median / Estimate | Upper 95% CI | Target (`INV-01`) |
+| :--- | ---: | ---: | ---: | ---: |
+| `patch_unique_endpos` | `7.79 µs` | **`8.47 µs`** | `9.23 µs` | `< 40 µs` |
+| `sql_where_alias_column` | `7.87 µs` | **`8.39 µs`** | `8.92 µs` | `< 40 µs` |
+| `tool_catalog_1024_name` | `7.54 µs` | **`7.93 µs`** | `8.37 µs` | `< 40 µs` |
+
+### Release Invariant Test (`inv01_fill_bitmask_152k_latency_budget`, 200 samples)
+
+- `PatchVm` (unique `endpos`, 152,064 tokens): `min = 3.54 µs`, `p50 = 6.13 µs`, `p99 = 17.08 µs` (under concurrent host load; `< 40 µs` budget asserted).
+- Full H100/A10G Triton kernel latency and end-to-end `vLLM` V1 / `SGLang` pass-at-1 distortion metrics: **pending Databricks validation** (see [python/trammel/benchmarks/workload.yaml](python/trammel/benchmarks/workload.yaml)).
+
+### Offline Unique-`endpos` Jump-Forward & Quotient Distortion Study (`run_local.py`)
+
+| Metric | Measured Value |
+| :--- | ---: |
+| `SEARCH` hunk body + opening marker bytes | `97 B` (`15 B` marker + `82 B` code) |
+| Byte-level steps without jump-forward | `97` |
+| Steps with unique-`endpos` jump-forward | **`6`** (`93 B` jumped deterministically) |
+| Pruned probability mass (random aligned logits) | `0.982065` |
+| Pruned probability mass (mismatched logits, `+12.0` on illegal byte) | `0.999801` |
+
+## Documentation
+
+- [CONTRACT.md](CONTRACT.md) — Hard invariants (`INV-01`..`INV-05`)
+- [docs/INVARIANTS.md](docs/INVARIANTS.md) — Invariant-to-test mapping
+- [docs/THEORY.md](docs/THEORY.md) — Suffix Automaton bounds, unique-`endpos` optimality, quotient probability distortion, and BPE prefix soundness
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — System architecture, `TrammelIR v1` wire format, and `trammel.step_trace.v1` schema
+- [docs/REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md) — Exact toolchain versions and reproduction commands
+- [docs/DEVIATIONS.md](docs/DEVIATIONS.md) — Package naming, version pin adjustments, CPU fallback, and advisory exceptions
+- [CHANGELOG.md](CHANGELOG.md) — Release history
+
+## Package Naming
+
+Because bare `trammel` is already registered on crates.io, PyPI, and npm by unrelated projects:
+- **crates.io:** `trammel-ir`, `trammel-bpe`, `trammel-env`, `trammel-vm`, `trammel-wasm`, `trammel-py`
+- **PyPI:** `trammel-vm` (`import trammel`)
+- **npm:** `@trammel-vm/debugger` (private static WASM demo)
+
+## License
+
+Licensed under the [Apache License, Version 2.0](LICENSE).
