@@ -12,7 +12,7 @@ use trammel_env::{
     TypedToolCatalogEnv,
 };
 use trammel_ir::{DataType, MemberKind, NO_ID, TypeKind};
-use trammel_vm::{PatchVm, SqlVm, ToolVm, TrammelVm, compute_pruned_prob_mass};
+use trammel_vm::{PatchVm, SqlVm, SymbolVm, ToolVm, TrammelVm, compute_pruned_prob_mass};
 
 fn demo_file() -> String {
     "\
@@ -242,16 +242,125 @@ fn inv02_bpe_multi_terminal_prefix_soundness_5000_splits() {
         );
     }
 
-    // Verify ToolVm soundness on handle-gated transitions.
-    let mut tvm = ToolVm::new(demo_tools(16), 4);
-    assert!(tvm.accept_bytes(b"{\"tool\": \""), "open tool");
-    tvm.fill_bitset(&trie, &mut fast);
-    tvm.fill_bitset_oracle(&trie, &mut oracle);
-    assert_eq!(
-        fast.words(),
-        oracle.words(),
-        "INV-02 ToolVm mismatch at tool name"
+    // ToolVm soundness across 500 random splits (including handle gating, param trie, and closing braces).
+    let sample_tool = r#"{"tool": "tool_0000", "arguments": {"id": 42}}"#;
+    let mut full_tool_vm = ToolVm::new(demo_tools(16), 4);
+    assert!(full_tool_vm.accept_bytes(sample_tool.as_bytes()));
+    assert!(full_tool_vm.is_terminated());
+    assert!(
+        full_tool_vm.env().is_tool_eligible(1),
+        "completed tool_0000 must bind handle 1 and unlock tool_0001"
     );
+    assert_eq!(full_tool_vm.rollback(1), 1);
+    assert!(
+        !full_tool_vm.env().is_tool_eligible(1),
+        "ToolVm::rollback must revoke handle 1 bound by finished tool call"
+    );
+    assert!(!full_tool_vm.is_terminated());
+
+    // Enum-value enforcement on ToolVm.
+    let enum_tools = vec![ToolSpec {
+        tool_id: 0,
+        name: "deploy".to_owned(),
+        return_type_id: NO_ID,
+        required_handle_type_id: NO_ID,
+        params: vec![ToolParamSpec {
+            name: "env".to_owned(),
+            data_type: DataType::Text,
+            required: true,
+            ref_type_id: NO_ID,
+            enum_values: vec!["dev".to_owned(), "prod".to_owned()],
+        }],
+    }];
+    let mut evm = ToolVm::new(enum_tools, 2);
+    assert!(evm.accept_bytes(br#"{"tool": "deploy", "arguments": {"env": "prod"}}"#));
+    assert!(evm.is_terminated());
+    let mut evm_bad = ToolVm::new(
+        vec![ToolSpec {
+            tool_id: 0,
+            name: "deploy".to_owned(),
+            return_type_id: NO_ID,
+            required_handle_type_id: NO_ID,
+            params: vec![ToolParamSpec {
+                name: "env".to_owned(),
+                data_type: DataType::Text,
+                required: true,
+                ref_type_id: NO_ID,
+                enum_values: vec!["dev".to_owned(), "prod".to_owned()],
+            }],
+        }],
+        2,
+    );
+    assert!(!evm_bad.accept_bytes(br#"{"tool": "deploy", "arguments": {"env": "staging"}}"#));
+
+    for iter in 0..500usize {
+        let mut tvm = ToolVm::new(demo_tools(16), 4);
+        let split = (next_u64(&mut rng) as usize) % (sample_tool.len() + 1);
+        let mut pos = 0usize;
+        while pos < split {
+            let step = 1 + ((next_u64(&mut rng) as usize) % 4);
+            let end = (pos + step).min(split);
+            if !tvm.accept_bytes(&sample_tool.as_bytes()[pos..end]) {
+                break;
+            }
+            pos = end;
+        }
+        tvm.fill_bitset(&trie, &mut fast);
+        tvm.fill_bitset_oracle(&trie, &mut oracle);
+        assert_eq!(
+            fast.words(),
+            oracle.words(),
+            "INV-02 ToolVm mismatch at iter={iter}, pos={pos}"
+        );
+    }
+
+    // SymbolVm soundness across 500 random splits (receiver.member(); via SymTrie).
+    let sym_types = vec![TypeSpec {
+        type_id: 0,
+        name: "Client".to_owned(),
+        kind: TypeKind::Struct,
+        members: vec![
+            MemberSpec {
+                name: "send".to_owned(),
+                type_id: 0,
+                kind: MemberKind::Method,
+                param_type_ids: Vec::new(),
+            },
+            MemberSpec {
+                name: "close".to_owned(),
+                type_id: 0,
+                kind: MemberKind::Method,
+                param_type_ids: Vec::new(),
+            },
+        ],
+    }];
+    let sample_sym = "client.send();";
+    let mut full_sym_vm = SymbolVm::new(sym_types.clone());
+    assert!(full_sym_vm.bind_symbol("client", 0));
+    assert!(full_sym_vm.accept_bytes(sample_sym.as_bytes()));
+    assert!(full_sym_vm.is_terminated());
+
+    for iter in 0..500usize {
+        let mut symvm = SymbolVm::new(sym_types.clone());
+        assert!(symvm.bind_symbol("client", 0));
+        let split = (next_u64(&mut rng) as usize) % (sample_sym.len() + 1);
+        let mut pos = 0usize;
+        while pos < split {
+            let step = 1 + ((next_u64(&mut rng) as usize) % 4);
+            let end = (pos + step).min(split);
+            if !symvm.accept_bytes(&sample_sym.as_bytes()[pos..end]) {
+                break;
+            }
+            pos = end;
+        }
+        symvm.fill_bitset(&trie, &mut fast);
+        symvm.fill_bitset_oracle(&trie, &mut oracle);
+        assert_eq!(
+            fast.words(),
+            oracle.words(),
+            "INV-02 SymbolVm mismatch at iter={iter}, pos={pos}"
+        );
+    }
 }
 
 /// INV-03: Blumer et al. (1985) linear size bounds and unique-`endpos` jump-forward optimality.
