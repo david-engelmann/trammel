@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+title: trammel
+message: "If you use trammel in your research or software, please cite it using this metadata."
+type: software
+authors:
+  - family-names: Engelmann
+    given-names: David
+version: "0.1.1"
+date-released: "2026-12-22"
+license: Apache-2.0
+repository-code: "https://github.com/david-engelmann/trammel"
+url: "https://david-engelmann.github.io/trammel/"
+keywords:
+  - llm
+  - constrained-decoding
+  - structured-outputs
+  - suffix-automaton
+  - attribute-grammar
+  - vllm
+  - sglang
+  - webassembly

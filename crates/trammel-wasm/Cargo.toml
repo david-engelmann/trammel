@@ -8,15 +8,16 @@ repository.workspace = true
 homepage.workspace = true
 authors.workspace = true
 rust-version.workspace = true
+publish = false
 
 [lib]
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-trammel-ir = { version = "0.1.0", path = "../trammel-ir" }
-trammel-bpe = { version = "0.1.0", path = "../trammel-bpe" }
-trammel-env = { version = "0.1.0", path = "../trammel-env" }
-trammel-vm = { version = "0.1.0", path = "../trammel-vm" }
+trammel-ir = { version = "0.1.1", path = "../trammel-ir" }
+trammel-bpe = { version = "0.1.1", path = "../trammel-bpe" }
+trammel-env = { version = "0.1.1", path = "../trammel-env" }
+trammel-vm = { version = "0.1.1", path = "../trammel-vm" }
 wasm-bindgen = "=0.2.118"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"

@@ -1,7 +1,12 @@
 (lang dune 3.16)
 (name trammel)
-(version 0.1.0)
+(version 0.1.1)
 (license Apache-2.0)
+(maintainers "David Engelmann <david@engelmann.dev>")
+(authors "David Engelmann")
+(homepage "https://david-engelmann.github.io/trammel/")
+(bug_reports "https://github.com/david-engelmann/trammel/issues")
+(source (github david-engelmann/trammel))
 (generate_opam_files true)
 
 (package

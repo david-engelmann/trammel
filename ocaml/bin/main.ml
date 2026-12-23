@@ -51,6 +51,6 @@ let emit_cmd =
 
 let root_cmd =
   let doc = "trammelc: OCaml attribute-grammar and schema compiler emitting TrammelIR v1" in
-  Cmd.group (Cmd.info "trammelc" ~version:"0.1.0" ~doc) [ emit_cmd ]
+  Cmd.group (Cmd.info "trammelc" ~version:"0.1.1" ~doc) [ emit_cmd ]
 
 let () = exit (Cmd.eval' root_cmd)

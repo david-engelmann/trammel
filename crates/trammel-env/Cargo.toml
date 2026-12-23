@@ -8,10 +8,13 @@ repository.workspace = true
 homepage.workspace = true
 authors.workspace = true
 rust-version.workspace = true
+readme = "../../README.md"
+keywords = ["llm", "constrained-decoding", "automata", "bpe", "structured-outputs"]
+categories = ["compilers", "algorithms", "text-processing"]
 
 [dependencies]
-trammel-ir = { version = "0.1.0", path = "../trammel-ir" }
-trammel-bpe = { version = "0.1.0", path = "../trammel-bpe" }
+trammel-ir = { version = "0.1.1", path = "../trammel-ir" }
+trammel-bpe = { version = "0.1.1", path = "../trammel-bpe" }
 
 [lints]
 workspace = true

@@ -1041,11 +1041,11 @@ dependencies = [
 
 [[package]]
 name = "trammel-bpe"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "trammel-env"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "trammel-bpe",
  "trammel-ir",
@@ -1053,11 +1053,11 @@ dependencies = [
 
 [[package]]
 name = "trammel-ir"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "trammel-py"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "pyo3",
  "pyo3-arrow",
@@ -1069,7 +1069,7 @@ dependencies = [
 
 [[package]]
 name = "trammel-vm"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "arrow-array",
  "arrow-ipc",
@@ -1082,7 +1082,7 @@ dependencies = [
 
 [[package]]
 name = "trammel-wasm"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "serde_json",

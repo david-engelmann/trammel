@@ -8,6 +8,9 @@ repository.workspace = true
 homepage.workspace = true
 authors.workspace = true
 rust-version.workspace = true
+readme = "../../README.md"
+keywords = ["llm", "constrained-decoding", "automata", "bpe", "structured-outputs"]
+categories = ["compilers", "algorithms", "text-processing"]
 
 [lints]
 workspace = true

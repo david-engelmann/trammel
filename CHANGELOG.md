@@ -5,6 +5,20 @@ All notable changes to `trammel` are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2026-12-22
+
+### Fixed
+- **`ToolVm` exact prefix & rollback soundness:** Replaced the approximate identifier-character check in `ToolPhase::ArgKey` with an exact `ParamTrie` rebuilt from un-emitted parameter keys, added closed `enum_values` trie enforcement, fixed the outer closing brace transition (`OuterClose`) for `{"tool": "...", "arguments": {}}`, and stored full undo snapshots so `ToolVm::rollback(steps)` reverts tool selection, emitted parameters, parameter tries, and bound capability handles.
+- **`SymbolVm` pure trie soundness:** Replaced mutable-buffer reads inside `SymMatcher` with compact `SymTrie` symbol/member prefix tries and added `SymbolVm::fill_bitset_oracle`.
+- **Fresh-clone `pytest` import shadowing:** Removed `pythonpath = ["python"]` from `pyproject.toml` so `uv run pytest` tests the installed wheel including `trammel._native` with zero skipped tests.
+- **`deny.toml` & `opam lint` hygiene:** Removed 5 unused license allowances for zero-warning `cargo deny` output and added `maintainers`, `authors`, `homepage`, `bug_reports`, and `source` to `ocaml/dune-project` for zero-warning `opam lint`.
+
+### Added
+- Extended `INV-02` differential fuzzing to **6,000 random splits across all 4 VMs** (`PatchVm`, `SqlVm`, `ToolVm`, `SymbolVm`), plus enum-value and `ToolVm::rollback` tests.
+- Added `CITATION.cff`, crates.io README/keywords/categories metadata, `publish = false` on non-crate targets (`trammel-wasm`, `trammel-py`), and runnable examples (`crates/trammel-vm/examples/patch_jump_forward.rs`, `examples/vllm_v1_offline.py`).
+- Upgraded React 19 WASM debugger with live Suffix-Automaton matched-span highlighting, `Copy Stream` button, topbar links, OpenGraph meta tags, and a `1280x640` `docs/social-preview.png` card.
+- Modernized GitHub Actions workflows (`checkout@v7`, `setup-node@v7`, `download-artifact@v8`, `pnpm/action-setup@v6`, `action-gh-release@v3`), added `opam lint` and example execution to CI, and grouped Dependabot updates.
+
 ## [0.1.0] - 2026-12-22
 
 ### Added

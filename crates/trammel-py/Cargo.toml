@@ -8,6 +8,7 @@ repository.workspace = true
 homepage.workspace = true
 authors.workspace = true
 rust-version.workspace = true
+publish = false
 
 [lib]
 name = "trammel_native"
@@ -18,10 +19,10 @@ default = []
 extension-module = ["pyo3/extension-module"]
 
 [dependencies]
-trammel-ir = { version = "0.1.0", path = "../trammel-ir" }
-trammel-bpe = { version = "0.1.0", path = "../trammel-bpe" }
-trammel-env = { version = "0.1.0", path = "../trammel-env" }
-trammel-vm = { version = "0.1.0", path = "../trammel-vm", features = ["arrow"] }
+trammel-ir = { version = "0.1.1", path = "../trammel-ir" }
+trammel-bpe = { version = "0.1.1", path = "../trammel-bpe" }
+trammel-env = { version = "0.1.1", path = "../trammel-env" }
+trammel-vm = { version = "0.1.1", path = "../trammel-vm", features = ["arrow"] }
 pyo3 = "0.30.1"
 pyo3-arrow = "0.21.0"
 

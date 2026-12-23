@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "trammel-vm"
-version = "0.1.0"
+version = "0.1.1"
 description = "Compiled binding-aware context-sensitive attribute-grammar and live-symbol-table logit VM for vLLM V1 and SGLang"
 readme = "README.md"
 license = { text = "Apache-2.0" }
@@ -42,7 +42,6 @@ features = ["extension-module"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["python"]
 addopts = "-q"
 
 [tool.ruff]

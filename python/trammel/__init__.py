@@ -28,7 +28,7 @@ from trammel.xgrammar_compat import (
     TokenizerInfo,
 )
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 try:
     from trammel import _native as native
