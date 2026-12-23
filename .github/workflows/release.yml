@@ -4,6 +4,13 @@ on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      publish_existing_run_id:
+        description: "Optional run ID of an existing Release workflow to publish Python wheels/sdist to PyPI"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: write
@@ -12,6 +19,7 @@ permissions:
 jobs:
   build-wheels:
     name: Build Python wheels (${{ matrix.os }})
+    if: ${{ inputs.publish_existing_run_id == '' }}
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
@@ -32,6 +40,7 @@ jobs:
           path: dist/*.whl
 
   build-sdist:
+    if: ${{ inputs.publish_existing_run_id == '' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -48,6 +57,7 @@ jobs:
           path: dist/*.tar.gz
 
   build-wasm-debugger:
+    if: ${{ inputs.publish_existing_run_id == '' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -82,6 +92,7 @@ jobs:
 
   release:
     needs: [build-wheels, build-sdist, build-wasm-debugger]
+    if: ${{ inputs.publish_existing_run_id == '' }}
     runs-on: ubuntu-latest
     steps:
       - name: Download all artifacts
@@ -97,19 +108,37 @@ jobs:
 
   publish-pypi:
     needs: [build-wheels, build-sdist]
-    if: vars.ENABLE_PYPI_PUBLISH == 'true'
+    if: ${{ always() && vars.ENABLE_PYPI_PUBLISH == 'true' && (inputs.publish_existing_run_id != '' || (needs.build-wheels.result == 'success' && needs.build-sdist.result == 'success')) }}
     runs-on: ubuntu-latest
     environment:
       name: pypi
       url: https://pypi.org/p/trammel-vm
     permissions:
       id-token: write
+      actions: read
     steps:
-      - name: Download wheel and sdist artifacts
+      - name: Download wheel artifacts
+        if: ${{ inputs.publish_existing_run_id == '' }}
         uses: actions/download-artifact@v8
         with:
+          pattern: wheels-*
           path: dist
           merge-multiple: true
+      - name: Download sdist artifact
+        if: ${{ inputs.publish_existing_run_id == '' }}
+        uses: actions/download-artifact@v8
+        with:
+          name: python-sdist
+          path: dist
+      - name: Download wheels and sdist from existing run
+        if: ${{ inputs.publish_existing_run_id != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh run download "${{ inputs.publish_existing_run_id }}" --repo "${{ github.repository }}" -p "wheels-*" -p "python-sdist" -D dist_raw
+          mkdir -p dist
+          find dist_raw -type f \( -name '*.whl' -o -name '*.tar.gz' \) -exec cp {} dist/ \;
+          ls -lh dist/
       - name: Publish to PyPI via OIDC Trusted Publishing
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
@@ -117,7 +146,7 @@ jobs:
 
   publish-crates:
     needs: [release]
-    if: vars.ENABLE_CRATES_PUBLISH == 'true'
+    if: ${{ inputs.publish_existing_run_id == '' && vars.ENABLE_CRATES_PUBLISH == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
