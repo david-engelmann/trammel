@@ -50,7 +50,7 @@ jobs:
           opam lint ./ocaml/trammel.opam
 
       - name: Set up uv & Python 3.12
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v7
         with:
           python-version: "3.12"
 
