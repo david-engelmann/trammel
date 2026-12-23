@@ -56,10 +56,10 @@ fi
 
 if [ -f "pyproject.toml" ]; then
   echo "==> [5/6] Running Python pytest suite..."
-  if [ -d ".venv" ]; then
+  if [ -x ".venv/bin/pytest" ]; then
     .venv/bin/pytest
   elif command -v uv >/dev/null 2>&1; then
-    uv run pytest
+    uv run --extra dev pytest
   fi
 fi
 

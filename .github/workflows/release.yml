@@ -26,7 +26,7 @@ jobs:
           args: --release --out dist --find-interpreter
           manylinux: auto
       - name: Upload wheel artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: wheels-${{ matrix.os }}
           path: dist/*.whl
@@ -42,7 +42,7 @@ jobs:
           command: sdist
           args: --out dist
       - name: Upload sdist artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: python-sdist
           path: dist/*.tar.gz
@@ -75,7 +75,7 @@ jobs:
           pnpm --dir web build
           tar -czf trammel-wasm-debugger-${{ github.ref_name }}.tar.gz -C web/dist .
       - name: Upload debugger tarball
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: wasm-debugger
           path: trammel-wasm-debugger-*.tar.gz
