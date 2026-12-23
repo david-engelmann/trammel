@@ -20,7 +20,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -44,8 +44,10 @@ jobs:
           ocaml-compiler: 5.2.x
           cache: true
 
-      - name: Install OCaml dependencies
-        run: opam install -y --deps-only --with-test ./ocaml
+      - name: Install OCaml dependencies & lint opam file
+        run: |
+          opam install -y --deps-only --with-test ./ocaml
+          opam lint ./ocaml/trammel.opam
 
       - name: Set up uv & Python 3.12
         uses: astral-sh/setup-uv@v5
@@ -59,12 +61,12 @@ jobs:
           VIRTUAL_ENV="${PWD}/.venv" .venv/bin/maturin develop --uv --release
 
       - name: Set up pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
         with:
           version: 12
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: pnpm
@@ -75,5 +77,8 @@ jobs:
           pnpm --dir web install --frozen-lockfile
           wasm-pack build crates/trammel-wasm --target web --out-dir ../../web/src/wasm --no-pack
 
-      - name: Run verify_gate.sh
-        run: ./scripts/verify_gate.sh
+      - name: Run verify_gate.sh and runnable examples
+        run: |
+          ./scripts/verify_gate.sh
+          cargo run -p trammel-vm --example patch_jump_forward
+          .venv/bin/python examples/vllm_v1_offline.py

@@ -372,6 +372,57 @@ body {
 .muted { color: #64748b; }
 .center { text-align: center; }
 
+.topbar-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.ext-links {
+  display: flex;
+  gap: 14px;
+  font-size: 12px;
+}
+
+.ext-links a {
+  color: #93c5fd;
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.ext-links a:hover {
+  color: #f8fafc;
+  text-decoration: underline;
+}
+
+.head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-sm {
+  padding: 4px 9px;
+  font-size: 11px;
+}
+
+.sam-match {
+  background: rgba(56, 189, 248, 0.24);
+  color: #e0f2fe;
+  border-radius: 3px;
+  padding: 0 1px;
+  box-shadow: inset 0 -1px 0 #38bdf8;
+}
+
+.sam-jump {
+  background: rgba(16, 185, 129, 0.22);
+  color: #6ee7b7;
+  border-radius: 3px;
+  padding: 0 1px;
+  box-shadow: inset 0 -1px 0 #10b981;
+}
+
 .loading-card, .error-card {
   margin: 80px auto;
   max-width: 520px;

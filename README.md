@@ -1,8 +1,10 @@
 # trammel
 
 [![CI](https://github.com/david-engelmann/trammel/actions/workflows/ci.yml/badge.svg)](https://github.com/david-engelmann/trammel/actions/workflows/ci.yml)
+[![crates.io](https://img.shields.io/crates/v/trammel-vm.svg)](https://crates.io/crates/trammel-vm)
+[![docs.rs](https://docs.rs/trammel-vm/badge.svg)](https://docs.rs/trammel-vm)
+[![GitHub Release](https://img.shields.io/github/v/release/david-engelmann/trammel.svg)](https://github.com/david-engelmann/trammel/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.1.0-informational.svg)](CHANGELOG.md)
 [![Live Debugger](https://img.shields.io/badge/debugger-WASM%20demo-10b981.svg)](https://david-engelmann.github.io/trammel/)
 
 **Compiled binding-aware context-sensitive attribute-grammar and live-symbol-table logit VM for LLM structured decoding.**
@@ -61,6 +63,34 @@ flowchart LR
     VM --> ARROW
 ```
 
+## Installation
+
+### Rust (crates.io)
+
+```bash
+cargo add trammel-vm        # Full safe VM + Patch/SQL/Tool/Symbol engines
+cargo add trammel-ir        # TrammelIR v1 bytecode codec & CRC32C validator
+cargo add trammel-bpe       # Compressed BPE radix trie & hierarchical bitsets
+cargo add trammel-env       # Undo-trail arena & live dynamic environments
+```
+
+### Python (GitHub Release wheel or source)
+
+Prebuilt wheels (CPython 3.11–3.15, free-threaded `3.14t`/`3.15t`, PyPy 3.11 on Linux `x86_64` and macOS `arm64`) are attached to every [GitHub Release](https://github.com/david-engelmann/trammel/releases). From source:
+
+```bash
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python numpy pytest pyarrow maturin ruff
+VIRTUAL_ENV="$PWD/.venv" .venv/bin/maturin develop --uv --release
+```
+
+### OCaml Compiler (`trammelc`)
+
+```bash
+opam exec -- dune build --root ocaml
+opam exec -- dune exec --root ocaml trammelc -- emit-golden -o golden.trml.bin --tools 16
+```
+
 ## Quickstart (Fresh Clone)
 
 ```bash
@@ -81,6 +111,10 @@ VIRTUAL_ENV="$PWD/.venv" .venv/bin/maturin develop --uv --release
 
 # 4. Run Criterion 152,064-token single-core latency benchmark
 cargo bench -p trammel-vm --bench bitmask_bench
+
+# 5. Run end-to-end Rust & Python examples
+cargo run -p trammel-vm --example patch_jump_forward
+.venv/bin/python examples/vllm_v1_offline.py
 ```
 
 See [docs/REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md) for OCaml `opam`, `wasm-pack`, and `pnpm` setup instructions.
@@ -114,7 +148,7 @@ print(matcher.find_jump_forward_string())  # "unique(n: i32) -> i32 {\n"
 | :--- | :--- | :--- |
 | OCaml 5.2+ `trammelc` compiler & `TrammelIR v1` CRC32C codec | **Implemented & verified** | 5/5 `alcotest` + `qcheck-core` tests; golden fixture `fixtures/golden.trml.bin` decoded & run by Rust & Python |
 | `#![forbid(unsafe_code)]` Rust core (`trammel-ir`, `trammel-bpe`, `trammel-env`, `trammel-vm`) | **Implemented & verified** | `INV-01`..`INV-05` mapped in [docs/INVARIANTS.md](docs/INVARIANTS.md); zero `clippy -D warnings` |
-| BPE radix-trie soundness (`INV-02`) | **Implemented & verified** | 5,000+ random multi-terminal splits (2,500 `PatchVm` + 2,500 `SqlVm` + `ToolVm`) vs. brute-force oracle |
+| BPE radix-trie soundness (`INV-02`) | **Implemented & verified** | 6,000+ random multi-terminal splits (2,500 `PatchVm` + 2,500 `SqlVm` + 500 `ToolVm` + 500 `SymbolVm`) vs. brute-force oracle |
 | Suffix-Automaton unique-`endpos` jump-forward (`INV-03`) | **Implemented & verified** | Blumer et al. (1985) bounds asserted; `WholeLineSearch` & `ExactAnchoredToEnd` modes |
 | `O(1)` undo-trail `rollback(k)` / `fork()` (`INV-04`) | **Implemented & verified** | `TrailArena` tested across Patch, SQL (`AS`/`JOIN`/CTE), Tool Catalog (1,024 tools), and Symbol Scope |
 | `PyO3 0.30.1` + `pyo3-arrow 0.21.0` native bindings | **Implemented & verified** | Exports `trammel.step_trace.v1` via Arrow IPC & PyCapsule |
@@ -160,6 +194,7 @@ print(matcher.find_jump_forward_string())  # "unique(n: i32) -> i32 {\n"
 - [docs/REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md) — Exact toolchain versions and reproduction commands
 - [docs/DEVIATIONS.md](docs/DEVIATIONS.md) — Package naming, version pin adjustments, CPU fallback, and advisory exceptions
 - [CHANGELOG.md](CHANGELOG.md) — Release history
+- [CITATION.cff](CITATION.cff) — Citation metadata (GitHub "Cite this repository" widget)
 
 ## Package Naming
 

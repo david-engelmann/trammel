@@ -16,6 +16,7 @@ export default function App() {
   const [snap, setSnap] = useState<StepSnapshot | null>(null);
   const [customInput, setCustomInput] = useState("");
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
 
   const refresh = () => {
     if (!dbgRef.current) return;
@@ -112,6 +113,54 @@ export default function App() {
     URL.revokeObjectURL(url);
   };
 
+  const copyStream = async () => {
+    if (!snap || !snap.generated) return;
+    try {
+      await navigator.clipboard.writeText(snap.generated);
+    } catch {
+      // Fallback for non-secure clipboard contexts.
+    }
+    setCopied(true);
+    setFeedback("Copied decoded stream to clipboard");
+    window.setTimeout(() => setCopied(false), 1600);
+  };
+
+  const renderContext = (s: StepSnapshot) => {
+    if (s.scenario === "patch" && s.unique_endpos_offset !== null) {
+      const marker = "<<<<<<< SEARCH\n";
+      const startMarkerIdx = s.generated.indexOf(marker);
+      const sepIdx = s.generated.indexOf("=======\n");
+      const matched =
+        startMarkerIdx >= 0
+          ? s.generated.slice(
+              startMarkerIdx + marker.length,
+              sepIdx >= 0 ? sepIdx : s.generated.length
+            )
+          : "";
+      const endOffset = s.unique_endpos_offset;
+      const matchStart = Math.max(0, endOffset - matched.length);
+      const jfText = s.jump_forward ?? "";
+      const jfEnd = Math.min(s.target_text.length, endOffset + jfText.length);
+      const isJumpInTarget =
+        jfText.length > 0 && s.target_text.slice(endOffset, jfEnd) === jfText;
+      return (
+        <pre className="code-box">
+          {s.target_text.slice(0, matchStart)}
+          <mark className="sam-match" title="Matched unique-endpos SEARCH prefix">
+            {s.target_text.slice(matchStart, endOffset)}
+          </mark>
+          {isJumpInTarget ? (
+            <mark className="sam-jump" title="Deterministic jump-forward continuation">
+              {s.target_text.slice(endOffset, jfEnd)}
+            </mark>
+          ) : null}
+          {s.target_text.slice(isJumpInTarget ? jfEnd : endOffset)}
+        </pre>
+      );
+    }
+    return <pre className="code-box">{s.target_text}</pre>;
+  };
+
   const runDemoJumpSequence = () => {
     if (!dbgRef.current || !snap) return;
     if (snap.scenario === "patch") {
@@ -170,17 +219,34 @@ export default function App() {
             <p>Compiled Binding-Aware Attribute-Automaton Logit VM (Rust WASM)</p>
           </div>
         </div>
-        <div className="scenario-tabs">
-          {SCENARIOS.map((s) => (
-            <button
-              key={s.id}
-              className={snap.scenario === s.id ? "tab active" : "tab"}
-              onClick={() => switchScenario(s.id)}
-              title={s.hint}
+        <div className="topbar-right">
+          <div className="ext-links">
+            <a href="https://github.com/david-engelmann/trammel" target="_blank" rel="noreferrer">
+              GitHub
+            </a>
+            <a href="https://crates.io/crates/trammel-vm" target="_blank" rel="noreferrer">
+              crates.io
+            </a>
+            <a
+              href="https://github.com/david-engelmann/trammel/blob/main/docs/THEORY.md"
+              target="_blank"
+              rel="noreferrer"
             >
-              {s.label}
-            </button>
-          ))}
+              Theory
+            </a>
+          </div>
+          <div className="scenario-tabs">
+            {SCENARIOS.map((s) => (
+              <button
+                key={s.id}
+                className={snap.scenario === s.id ? "tab active" : "tab"}
+                onClick={() => switchScenario(s.id)}
+                title={s.hint}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
         </div>
       </header>
 
@@ -225,13 +291,22 @@ export default function App() {
               Run Highlight Demo
             </button>
           </div>
-          <pre className="code-box">{snap.target_text}</pre>
+          {renderContext(snap)}
 
           <div className="panel-head spaced">
             <h2>Decoded Stream</h2>
-            <span className={snap.terminated ? "pill ok" : "pill"}>
-              {snap.terminated ? "TERMINATED" : "ACTIVE"}
-            </span>
+            <div className="head-actions">
+              <button
+                className="btn ghost btn-sm"
+                disabled={!snap.generated}
+                onClick={copyStream}
+              >
+                {copied ? "Copied" : "Copy Stream"}
+              </button>
+              <span className={snap.terminated ? "pill ok" : "pill"}>
+                {snap.terminated ? "TERMINATED" : "ACTIVE"}
+              </span>
+            </div>
           </div>
           <pre className="stream-box">
             {snap.generated || <span className="muted">(empty stream — step a token or jump forward)</span>}
