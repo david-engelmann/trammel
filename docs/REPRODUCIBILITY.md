@@ -59,4 +59,9 @@ pnpm --dir web build
 ./scripts/verify_gate.sh
 ```
 
-Note: GPU benchmarks (`_trammel_apply_bitmask_kernel` and `CUDA_KERNEL_SOURCE`) require an NVIDIA CUDA GPU and are staged in `python/trammel/benchmarks/workload.yaml` as **pending Databricks validation**.
+### 6. NVIDIA GPU Validation (Google Colab Tesla T4)
+
+Open and run [notebooks/trammel_colab_gpu_validation.ipynb](../notebooks/trammel_colab_gpu_validation.ipynb) on Google Colab with a **T4 GPU** runtime (`Runtime -> Run all`):
+https://colab.research.google.com/github/david-engelmann/trammel/blob/main/notebooks/trammel_colab_gpu_validation.ipynb
+
+Measured environment: NVIDIA Tesla T4 (`sm_75`, `14.56 GiB` VRAM), `torch 2.14.1+cu130`, `CUDA 13.0`, `triton 3.8.0`, `trammel-vm 0.1.1`, `/usr/local/cuda/bin/nvcc`. Full H100/A10G `vLLM` V1 / `SGLang` serving workloads remain staged in `python/trammel/benchmarks/workload.yaml` as **pending Databricks validation**.

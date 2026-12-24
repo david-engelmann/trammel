@@ -20,8 +20,9 @@ Bare `trammel` is already registered by unrelated projects on crates.io, PyPI, a
 
 Development and local verification ran on an Apple Silicon macOS host with **no NVIDIA GPU**:
 - Triton kernel (`_trammel_apply_bitmask_kernel` in `python/trammel/triton_kernel.py`) and reference CUDA C++ kernel (`CUDA_KERNEL_SOURCE`) are implemented cleanly and gated behind CUDA/Triton availability checks.
-- All local tests and benchmarks execute the vectorized PyTorch CPU / NumPy fallback paths with identical packed `int32` bit semantics.
-- All H100/A10G kernel throughput and `vLLM` V1 / `SGLang` end-to-end pass-at-1 numbers are explicitly marked **pending Databricks validation** (`python/trammel/benchmarks/workload.yaml`). No `databricks` CLI commands were executed.
+- All local tests execute the vectorized PyTorch CPU / NumPy fallback paths with identical packed `int32` bit semantics.
+- Both kernels were subsequently **GPU-verified** on an NVIDIA **Tesla T4** via Google Colab (`notebooks/trammel_colab_gpu_validation.ipynb`: `12/12` Triton `fp16`/`fp32`/`bf16` checks, `4/4` `nvcc` CUDA C++ checks, `152,064`-vocab latency benchmarks, and `Qwen/Qwen2.5-Coder-0.5B-Instruct` constrained decoding trace).
+- Full H100/A10G `vLLM` V1 / `SGLang` serving throughput and multi-prompt pass-at-1 numbers remain explicitly marked **pending Databricks validation** (`python/trammel/benchmarks/workload.yaml`). No `databricks` CLI commands were executed.
 
 ## 4. SQL Clause Ordering in `SqlVm`
 
