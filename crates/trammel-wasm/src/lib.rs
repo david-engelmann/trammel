@@ -28,6 +28,7 @@ struct TokenOption {
     token_id: u32,
     text: String,
     prob_before: f64,
+    prob_after: f64,
 }
 
 #[derive(Serialize)]
@@ -42,6 +43,7 @@ struct StepSnapshot {
     jump_forward: Option<String>,
     terminated: bool,
     pruned_prob_mass: f64,
+    kl_nats: f64,
     latency_us: f64,
     step_count: usize,
     active_branch: u32,
@@ -257,6 +259,41 @@ fn demo_types() -> Vec<TypeSpec> {
     }]
 }
 
+const DEMO_SQL_DDL: &str = "\
+CREATE TABLE orders (
+    id      INT64   NOT NULL,
+    user_id INT64   NOT NULL,
+    amount  FLOAT64 NOT NULL,
+    status  TEXT    NOT NULL,
+    settled BOOL    NOT NULL
+);
+
+CREATE TABLE users (
+    id    INT64 NOT NULL,
+    email TEXT  NOT NULL
+);
+";
+
+const DEMO_TOOL_IDL: &str = "\
+// Dependent MCP/SDK tool catalog (capability handle gating)
+tool open_session(id: Int64) -> SessionHandle(1)
+
+tool fetch_orders(note?: Text)
+    requires SessionHandle(1)
+
+tool run_query(id: Int64)
+";
+
+const DEMO_SYMBOL_SRC: &str = "\
+struct DbClient {
+    fn connect(&self);
+    fn execute(&self);
+    fn close(&self);
+}
+
+let client: DbClient;
+";
+
 /// Interactive step debugger wrapping `TrammelVm` for browser WASM execution.
 #[wasm_bindgen]
 pub struct TrammelDebugger {
@@ -267,6 +304,7 @@ pub struct TrammelDebugger {
     mask_buf: Vec<i32>,
     trace: Vec<TraceEntry>,
     branches: Vec<(u32, String, Vec<TraceEntry>, TrammelVm)>,
+    next_branch_id: u32,
     active_branch: u32,
 }
 
@@ -278,6 +316,7 @@ impl TrammelDebugger {
         let vocab = Arc::new(build_demo_vocab());
         let vm = Self::make_vm(&vocab, scenario);
         let mask_buf = vec![0i32; vm.bitmask_i32_len()];
+        let initial_branch = (0u32, String::new(), Vec::new(), vm.clone());
         Self {
             vocab,
             vm,
@@ -285,9 +324,35 @@ impl TrammelDebugger {
             generated: String::new(),
             mask_buf,
             trace: Vec::new(),
-            branches: Vec::new(),
+            branches: vec![initial_branch],
+            next_branch_id: 1,
             active_branch: 0,
         }
+    }
+
+    fn save_active_branch(&mut self) {
+        if let Some(entry) = self
+            .branches
+            .iter_mut()
+            .find(|(id, _, _, _)| *id == self.active_branch)
+        {
+            entry.1 = self.generated.clone();
+            entry.2 = self.trace.clone();
+            entry.3 = self.vm.clone();
+        }
+    }
+
+    fn measure_fill_bitmask(&mut self) -> Result<trammel_vm::MaskStats, ()> {
+        let t0 = trammel_perf_now_ms();
+        let mut stats = self
+            .vm
+            .fill_next_token_bitmask(&mut self.mask_buf)
+            .map_err(|_| ())?;
+        if stats.latency_ns == 0 {
+            let elapsed_ns = ((trammel_perf_now_ms() - t0).max(0.0) * 1_000_000.0) as u64;
+            stats.latency_ns = elapsed_ns;
+        }
+        Ok(stats)
     }
 
     fn make_vm(vocab: &Arc<VocabTrie>, scenario: &str) -> TrammelVm {
@@ -319,13 +384,14 @@ impl TrammelDebugger {
         self.vm = Self::make_vm(&self.vocab, scenario);
         self.generated.clear();
         self.trace.clear();
-        self.branches.clear();
         self.active_branch = 0;
+        self.next_branch_id = 1;
+        self.branches = vec![(0u32, String::new(), Vec::new(), self.vm.clone())];
     }
 
     /// Accepts a single allowed token ID and appends a `step_trace` entry.
     pub fn accept_token(&mut self, token_id: u32) -> bool {
-        let stats = match self.vm.fill_next_token_bitmask(&mut self.mask_buf) {
+        let stats = match self.measure_fill_bitmask() {
             Ok(s) => s,
             Err(_) => return false,
         };
@@ -349,6 +415,7 @@ impl TrammelDebugger {
             jump_forward_bytes: jump_len,
             mask_latency_ns: stats.latency_ns,
         });
+        self.save_active_branch();
         true
     }
 
@@ -357,7 +424,7 @@ impl TrammelDebugger {
         let Some(jf) = self.vm.find_jump_forward_string() else {
             return false;
         };
-        let stats = match self.vm.fill_next_token_bitmask(&mut self.mask_buf) {
+        let stats = match self.measure_fill_bitmask() {
             Ok(s) => s,
             Err(_) => return false,
         };
@@ -374,12 +441,13 @@ impl TrammelDebugger {
             jump_forward_bytes: jf.len() as u32,
             mask_latency_ns: stats.latency_ns,
         });
+        self.save_active_branch();
         true
     }
 
     /// Accepts a raw string chunk if legal.
     pub fn accept_string(&mut self, text: &str) -> bool {
-        let stats = match self.vm.fill_next_token_bitmask(&mut self.mask_buf) {
+        let stats = match self.measure_fill_bitmask() {
             Ok(s) => s,
             Err(_) => return false,
         };
@@ -398,6 +466,7 @@ impl TrammelDebugger {
             jump_forward_bytes: 0,
             mask_latency_ns: stats.latency_ns,
         });
+        self.save_active_branch();
         true
     }
 
@@ -410,12 +479,15 @@ impl TrammelDebugger {
                 self.generated.truncate(trim);
             }
         }
+        self.save_active_branch();
         undone
     }
 
     /// Forks the current state into a saved speculative branch and returns its ID.
     pub fn fork_branch(&mut self) -> u32 {
-        let id = self.branches.len() as u32 + 1;
+        self.save_active_branch();
+        let id = self.next_branch_id;
+        self.next_branch_id += 1;
         self.branches.push((
             id,
             self.generated.clone(),
@@ -425,8 +497,12 @@ impl TrammelDebugger {
         id
     }
 
-    /// Restores a previously forked branch snapshot.
+    /// Switches cleanly between branch `#0` and any forked branch, saving the active branch first.
     pub fn switch_branch(&mut self, branch_id: u32) -> bool {
+        if branch_id == self.active_branch {
+            return true;
+        }
+        self.save_active_branch();
         if let Some((_, generated, tr, vm)) =
             self.branches.iter().find(|(id, _, _, _)| *id == branch_id)
         {
@@ -439,33 +515,29 @@ impl TrammelDebugger {
         false
     }
 
-    /// Resets the current scenario back to step 0.
+    /// Resets the current scenario back to step 0 (clearing forked branches).
     pub fn reset(&mut self) {
         self.vm = Self::make_vm(&self.vocab, &self.scenario);
         self.generated.clear();
         self.trace.clear();
         self.active_branch = 0;
+        self.next_branch_id = 1;
+        self.branches = vec![(0u32, String::new(), Vec::new(), self.vm.clone())];
     }
 
     /// Returns a JSON-serialized snapshot of the current VM state, bitmask, and distortion trace.
     pub fn snapshot_json(&mut self) -> String {
-        let t0 = trammel_perf_now_ms();
         let stats = self
-            .vm
-            .fill_next_token_bitmask(&mut self.mask_buf)
+            .measure_fill_bitmask()
             .unwrap_or(trammel_vm::MaskStats {
                 allowed_vocab_count: 0,
                 words_written: 0,
                 latency_ns: 0,
             });
-        let elapsed_ns = ((trammel_perf_now_ms() - t0).max(0.0) * 1_000_000.0) as u64;
-        let measured_ns = if stats.latency_ns > 0 {
-            stats.latency_ns
-        } else {
-            elapsed_ns
-        };
+        let measured_ns = stats.latency_ns;
         let logits = self.synthetic_logits();
-        let (_z, pruned) = compute_pruned_prob_mass(&logits, &self.mask_buf);
+        let (z, pruned) = compute_pruned_prob_mass(&logits, &self.mask_buf);
+        let kl_nats = if z > 1e-12 { -z.ln() } else { 27.63 };
         let max_l = logits
             .iter()
             .copied()
@@ -477,17 +549,24 @@ impl TrammelDebugger {
             if packed_i32_get(&self.mask_buf, tid as u32) {
                 let text = String::from_utf8_lossy(self.vocab.token_bytes(tid as u32)).into_owned();
                 let prob_before = ((f64::from(logit) - max_l).exp() / denom).clamp(0.0, 1.0);
+                let prob_after = if z > 0.0 {
+                    (prob_before / z).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
                 allowed_tokens.push(TokenOption {
                     token_id: tid as u32,
                     text,
                     prob_before,
+                    prob_after,
                 });
             }
         }
         allowed_tokens.sort_by(|a, b| {
-            b.text
-                .len()
-                .cmp(&a.text.len())
+            b.prob_after
+                .partial_cmp(&a.prob_after)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| b.text.len().cmp(&a.text.len()))
                 .then_with(|| a.text.cmp(&b.text))
         });
         allowed_tokens.truncate(48);
@@ -500,15 +579,12 @@ impl TrammelDebugger {
             TrammelMode::Ir(_) => "TRAMMEL_IR".to_owned(),
         };
         let target_text = match self.scenario.as_str() {
-            "sql" => "Tables: orders(id:Int64, user_id:Int64, amount:Float64, status:Text, settled:Bool), users(id:Int64, email:Text)".to_owned(),
-            "tool" => "Tools: open_session() -> Handle(1), fetch_orders() [requires Handle(1)], run_query()".to_owned(),
-            "symbol" => "Scope: client: DbClient { connect(), execute(), close() }".to_owned(),
+            "sql" => DEMO_SQL_DDL.to_owned(),
+            "tool" => DEMO_TOOL_IDL.to_owned(),
+            "symbol" => DEMO_SYMBOL_SRC.to_owned(),
             _ => DEMO_PATCH_FILE.to_owned(),
         };
-        let mut branch_ids = vec![0u32];
-        for (id, _, _, _) in &self.branches {
-            branch_ids.push(*id);
-        }
+        let branch_ids: Vec<u32> = self.branches.iter().map(|(id, _, _, _)| *id).collect();
 
         let snap = StepSnapshot {
             scenario: self.scenario.clone(),
@@ -521,6 +597,7 @@ impl TrammelDebugger {
             jump_forward: self.vm.find_jump_forward_string(),
             terminated: self.vm.is_terminated(),
             pruned_prob_mass: pruned,
+            kl_nats,
             latency_us: measured_ns as f64 / 1000.0,
             step_count: self.trace.len(),
             active_branch: self.active_branch,

@@ -2,6 +2,7 @@ export interface TokenOption {
   token_id: number;
   text: string;
   prob_before: number;
+  prob_after: number;
 }
 
 export interface TraceEntry {
@@ -25,6 +26,7 @@ export interface StepSnapshot {
   jump_forward: string | null;
   terminated: boolean;
   pruned_prob_mass: number;
+  kl_nats: number;
   latency_us: number;
   step_count: number;
   active_branch: number;
@@ -36,4 +38,13 @@ export interface StepSnapshot {
 
 export function formatVisible(text: string): string {
   return text.replace(/\n/g, "\\n").replace(/\t/g, "\\t").replace(/ /g, "\u00b7");
+}
+
+export function formatLatency(latencyUs: number): string {
+  return latencyUs > 0 ? `${latencyUs.toFixed(1)} us` : "< 100 us";
+}
+
+export function klFromPruned(pruned: number): number {
+  const z = 1 - pruned;
+  return z > 1e-12 ? -Math.log(z) : 27.63;
 }
