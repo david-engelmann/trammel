@@ -64,4 +64,9 @@ pnpm --dir web build
 Open and run [notebooks/trammel_colab_gpu_validation.ipynb](../notebooks/trammel_colab_gpu_validation.ipynb) on Google Colab with a **T4 GPU** runtime (`Runtime -> Run all`):
 https://colab.research.google.com/github/david-engelmann/trammel/blob/main/notebooks/trammel_colab_gpu_validation.ipynb
 
-Measured environment: NVIDIA Tesla T4 (`sm_75`, `14.56 GiB` VRAM), `torch 2.14.1+cu130`, `CUDA 13.0`, `triton 3.8.0`, `trammel-vm 0.1.1`, `/usr/local/cuda/bin/nvcc`. Full H100/A10G `vLLM` V1 / `SGLang` serving workloads remain staged in `python/trammel/benchmarks/workload.yaml` as **pending Databricks validation**.
+Measured environment: NVIDIA Tesla T4 (`sm_75`, `14.56 GiB` VRAM), `torch 2.14.1+cu130`, `CUDA 13.0`, `triton 3.8.0`, `trammel-vm 0.1.1`, `/usr/local/cuda/bin/nvcc`.
+
+A 12-prompt aligned-vs-mismatched Pass-at-1 & Quotient Probability Distortion study (plus `batch=8` `TrammelLogitsProcessor` CUDA benchmark) is staged at [notebooks/trammel_colab_distortion_study.ipynb](../notebooks/trammel_colab_distortion_study.ipynb):
+https://colab.research.google.com/github/david-engelmann/trammel/blob/main/notebooks/trammel_colab_distortion_study.ipynb
+
+Full H100/A10G `vLLM` V1 / `SGLang` serving workloads remain staged in `python/trammel/benchmarks/workload.yaml` as **pending Databricks validation**.

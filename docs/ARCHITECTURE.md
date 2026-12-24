@@ -38,6 +38,27 @@ The trailing 4-byte Castagnoli CRC32C covers every byte of header + payload (`cr
 
 ## Cross-Repo Integration (`trammel.step_trace.v1`)
 
+```mermaid
+sequenceDiagram
+    participant Engine as vLLM V1 / SGLang Engine
+    participant Proc as TrammelLogitsProcessor
+    participant VM as Rust TrammelVm (PyO3)
+    participant GPU as Triton / CUDA Kernel
+    participant Arrow as panegrid (Arrow IPC)
+
+    Engine->>Proc: update_state(BatchUpdate)
+    Note over Proc: Strictly removed -> added -> moved
+    Engine->>Proc: apply(logits_gpu [B, V])
+    loop each active slot i
+        Proc->>VM: accept_token(prev_tok[i])
+        Proc->>VM: fill_next_token_bitmask(bitmask[i])
+        VM-->>Proc: packed int32 mask + allowed_count + latency_ns
+    end
+    Proc->>GPU: apply_token_bitmask_inplace(logits_gpu, bitmask, active_idx)
+    GPU-->>Engine: disallowed logits masked to -inf in-place
+    Proc->>Arrow: export_step_trace_arrow() (trammel.step_trace.v1)
+```
+
 Both `crates/trammel-vm` (`arrow` feature), `crates/trammel-py` (`export_step_trace_arrow` via `pyo3-arrow` PyCapsule), and `python/trammel/step_trace.py` (`records_to_arrow_table`) produce identical Apache Arrow schemas matching `CROSS_REPO_CONTRACTS.md` verbatim:
 
 | Column | Arrow Type | Nullable |

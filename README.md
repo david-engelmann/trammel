@@ -40,24 +40,24 @@ flowchart LR
         PC --> TC
     end
 
-    IR["TrammelIR v1\n(Big-Endian + CRC32C)"]
+    IR["TrammelIR v1<br/>(Big-Endian + CRC32C)"]
     TC --> IR
 
     subgraph Core["Safe Rust VM (#![forbid(unsafe_code)])"]
         TIR["trammel-ir"]
-        BPE["trammel-bpe\nRadix Trie + Hierarchical Bitsets"]
-        ENV["trammel-env\nTrailArena + SAM + SQL + Tools + Symbols"]
-        VM["trammel-vm\nfill_next_token_bitmask + step_trace.v1"]
+        BPE["trammel-bpe<br/>Radix Trie + Hierarchical Bitsets"]
+        ENV["trammel-env<br/>TrailArena + SAM + SQL + Tools + Symbols"]
+        VM["trammel-vm<br/>fill_next_token_bitmask + step_trace.v1"]
         IR --> TIR --> VM
         BPE --> VM
         ENV --> VM
     end
 
     subgraph Targets["Runtime & Tooling Targets"]
-        PY["trammel-py (PyO3 0.30.1 + pyo3-arrow 0.21.0)\nvLLM V1 | SGLang | XGrammar 0.2.9"]
-        GPU["Triton / CUDA Kernel\n(+ PyTorch / NumPy CPU fallback)"]
-        WASM["trammel-wasm + web/\nReact 19 WASM Debugger"]
-        ARROW["Apache Arrow IPC / PyCapsule\ntrammel.step_trace.v1"]
+        PY["trammel-py (PyO3 0.30.1 + pyo3-arrow 0.21.0)<br/>vLLM V1 | SGLang | XGrammar 0.2.9"]
+        GPU["Triton / CUDA Kernel<br/>(+ PyTorch / NumPy CPU fallback)"]
+        WASM["trammel-wasm + web/<br/>React 19 WASM Debugger"]
+        ARROW["Apache Arrow IPC / PyCapsule<br/>trammel.step_trace.v1"]
     end
 
     VM --> PY --> GPU
@@ -204,7 +204,9 @@ Reproduce via [notebooks/trammel_colab_gpu_validation.ipynb](notebooks/trammel_c
 | Rust `fill_next_token_bitmask` on Colab CPU (`p50` / `p99`) | `156.63 µs` / `168.96 µs` |
 | Unwarmed Triton e2e step (`p50` / `p99`, includes first JIT compile) | `29,564.66 µs` / `58,356.13 µs` |
 
-*Note: Full H100/A10G `vLLM` V1 / `SGLang` serving throughput and multi-prompt pass-at-1 distortion curves remain **pending Databricks validation** (`python/trammel/benchmarks/workload.yaml`).*
+*Additional staged benchmarks:*
+- 12-prompt aligned-vs-mismatched Pass-at-1 & Quotient Distortion study (`Qwen/Qwen2.5-Coder-0.5B-Instruct` + `batch=8` `TrammelLogitsProcessor` CUDA): [notebooks/trammel_colab_distortion_study.ipynb](notebooks/trammel_colab_distortion_study.ipynb) ([Open In Colab](https://colab.research.google.com/github/david-engelmann/trammel/blob/main/notebooks/trammel_colab_distortion_study.ipynb)).
+- Full H100/A10G `vLLM` V1 / `SGLang` serving throughput and multi-prompt pass-at-1 distortion curves remain **pending Databricks validation** (`python/trammel/benchmarks/workload.yaml`).
 
 ## Benchmarks (Measured Locally Only)
 
@@ -218,10 +220,10 @@ Reproduce via [notebooks/trammel_colab_gpu_validation.ipynb](notebooks/trammel_c
 | `sql_where_alias_column` | `7.87 µs` | **`8.39 µs`** | `8.92 µs` | `< 40 µs` |
 | `tool_catalog_1024_name` | `7.54 µs` | **`7.93 µs`** | `8.37 µs` | `< 40 µs` |
 
-### Release Invariant Test (`inv01_fill_bitmask_152k_latency_budget`, 200 samples)
+### Release Invariant Test (`inv01_fill_bitmask_152k_latency_budget`, 200 samples, v0.1.1)
 
-- `PatchVm` (unique `endpos`, 152,064 tokens): `min = 3.54 µs`, `p50 = 6.13 µs`, `p99 = 17.08 µs` (under concurrent host load; `< 40 µs` budget asserted).
-- Full H100/A10G Triton kernel latency and end-to-end `vLLM` V1 / `SGLang` pass-at-1 distortion metrics: **pending Databricks validation** (see [python/trammel/benchmarks/workload.yaml](python/trammel/benchmarks/workload.yaml)).
+- `PatchVm` (unique `endpos`, 152,064 tokens): `min = 2.88 µs`, `p50 = 2.96 µs`, `p99 = 12.54 µs` (under concurrent host load; `< 40 µs` budget asserted).
+- Full H100/A10G Databricks cluster `vLLM` V1 / `SGLang` serving throughput: **pending Databricks validation** (see [python/trammel/benchmarks/workload.yaml](python/trammel/benchmarks/workload.yaml); zero Databricks spend incurred).
 
 ### Offline Unique-`endpos` Jump-Forward & Quotient Distortion Study (`run_local.py`)
 
@@ -247,8 +249,8 @@ Reproduce via [notebooks/trammel_colab_gpu_validation.ipynb](notebooks/trammel_c
 ## Package Naming
 
 Because bare `trammel` is already registered on crates.io, PyPI, and npm by unrelated projects:
-- **crates.io:** `trammel-ir`, `trammel-bpe`, `trammel-env`, `trammel-vm`, `trammel-wasm`, `trammel-py`
-- **PyPI:** `trammel-vm` (`import trammel`)
+- **crates.io (`0.1.1`):** `trammel-ir`, `trammel-bpe`, `trammel-env`, `trammel-vm` (`trammel-wasm` and `trammel-py` are workspace crates marked `publish = false`)
+- **PyPI (`0.1.1`):** `trammel-vm` (`pip install trammel-vm`, imports as `trammel`)
 - **npm:** `@trammel-vm/debugger` (private static WASM demo)
 
 ## License

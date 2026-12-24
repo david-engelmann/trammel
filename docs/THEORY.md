@@ -74,7 +74,7 @@ pruned_mass = clamp(1 - Z_valid, 0, 1)
 ### Diagnostic Interpretation
 
 - Low $m_k$ with small $|V_k|$ indicates alignment between the model's prior and the active binding rule (context constraints are sharpening valid token selection).
-- Repeatedly high $m_k$ (e.g., $m_k > 0.99$, $D_{\text{KL}} > 4.6\text{ nats}$) at non-boilerplate slots signals **prompt–schema mismatch**: the model assigns nearly all mass to identifiers, columns, or file lines absent from the live environment. Recording $(k, t_k, |V_k|, m_k, j_k, \tau_k)$ in `trammel.step_trace.v1` enables downstream empirical analysis across `vLLM` V1 and `SGLang` (pending GPU validation).
+- Repeatedly high $m_k$ (e.g., $m_k > 0.99$, $D_{\text{KL}} > 4.6\text{ nats}$) at non-boilerplate slots signals **prompt–schema mismatch**: the model assigns nearly all mass to identifiers, columns, or file lines absent from the live environment. Recording $(k, t_k, |V_k|, m_k, j_k, \tau_k)$ in `trammel.step_trace.v1` enables empirical analysis across real GPU decoders — validated on an NVIDIA Tesla T4 against `Qwen/Qwen2.5-Coder-0.5B-Instruct` in [`notebooks/trammel_colab_gpu_validation.ipynb`](../notebooks/trammel_colab_gpu_validation.ipynb) (`mean m_k = 0.354`, `max m_k = 0.708`, `23 -> 4` decode steps), with a 12-prompt aligned-vs-mismatched study staged in [`notebooks/trammel_colab_distortion_study.ipynb`](../notebooks/trammel_colab_distortion_study.ipynb).
 
 ---
 
